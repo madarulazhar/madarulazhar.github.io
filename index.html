@@ -1,1 +1,643 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Ujian Anti-Curang</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .exam-protected { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); }
+      50% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+    }
+    .lock-pulse { animation: pulseBorder 1.8s infinite; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
 
+  <!-- HALAMAN UTAMA SISWA -->
+  <div id="studentHomeView" class="min-h-screen flex flex-col">
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+      <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm overflow-hidden shrink-0">
+            <img id="navSchoolLogo" src="" alt="Logo" class="hidden w-full h-full object-contain bg-white p-0.5" />
+            <span id="navSchoolFallback">🛡️</span>
+          </div>
+          <div class="min-w-0">
+            <h1 id="navSchoolName" class="font-bold text-slate-900 leading-tight truncate text-sm sm:text-base">Portal Ujian Sekolah</h1>
+            <p class="text-xs text-slate-500 truncate">Ujian Anti-Curang</p>
+          </div>
+        </div>
+        <button onclick="openAdminModal()" class="shrink-0 text-xs sm:text-sm font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 px-3 py-2 rounded-lg">
+          👨‍🏫 Admin / Guru
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-xl w-full mx-auto px-4 py-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-7 space-y-5">
+        <div class="text-center">
+          <h2 class="text-xl font-bold text-slate-900">Masuk Ruang Ujian</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">Isi nama & kelas Anda, lalu scan QR Code atau tempel link ujian dari guru.</p>
+        </div>
+
+        <div id="preloadedBanner" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-800 space-y-1">
+          <div class="font-bold text-sm text-emerald-900" id="preloadedTitle">Ujian Terdeteksi</div>
+          <div id="preloadedMeta">Siap dimulai setelah Anda mengisi Nama & Kelas.</div>
+        </div>
+
+        <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Nama Lengkap Siswa *</label>
+            <input id="studentNameInput" type="text" placeholder="Contoh: Budi Santoso"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Kelas / Nomor Peserta *</label>
+            <input id="studentClassInput" type="text" placeholder="Contoh: XII IPA 1 / 024"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
+          </div>
+        </div>
+
+        <button id="btnStartPreloaded" onclick="startPreloadedExam()"
+          class="hidden w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 rounded-xl shadow-sm">
+          🚀 Mulai Ujian Sekarang
+        </button>
+
+        <div>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-4">
+            <button id="tabBtnScan" onclick="switchEntryTab('scan')" class="py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm">
+              📷 Scan QR Code
+            </button>
+            <button id="tabBtnLink" onclick="switchEntryTab('link')" class="py-2.5 text-sm font-semibold rounded-lg text-slate-600">
+              🔗 Tempel Link
+            </button>
+          </div>
+
+          <div id="panelScan" class="space-y-3">
+            <div id="qrReaderWrapper" class="hidden rounded-xl overflow-hidden border-2 border-indigo-500 bg-black">
+              <div id="qr-reader" class="w-full"></div>
+            </div>
+            <div class="flex gap-2">
+              <button id="btnStartScan" onclick="startQrScanner()" class="flex-1 bg-indigo-600 text-white font-semibold py-3 px-4 rounded-xl">
+                📷 Buka Kamera Scan QR
+              </button>
+              <button id="btnStopScan" onclick="stopQrScanner()" class="hidden bg-rose-100 text-rose-700 font-semibold py-3 px-4 rounded-xl">
+                Tutup
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 text-center">Izinkan akses kamera saat diminta oleh browser HP/Laptop.</p>
+          </div>
+
+          <div id="panelLink" class="hidden space-y-3">
+            <input id="examLinkInput" type="url" placeholder="Tempel link ujian dari guru atau link Google Form"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+            <button onclick="handleManualLink()" class="w-full bg-indigo-600 text-white font-semibold py-3 px-4 rounded-xl">
+              🚀 Masuk Ujian
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-800 space-y-1">
+          <p class="font-bold">⚠️ Tata Tertib Anti-Curang:</p>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li>Dilarang pindah tab, keluar aplikasi, atau split screen selama ujian.</li>
+            <li>Pelanggaran mengunci layar. Melebihi batas maksimal menghentikan ujian otomatis.</li>
+            <li>Untuk keluar sebelum selesai wajib memasukkan <b>PIN Keluar</b> dari pengawas.</li>
+          </ul>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- LAYAR UJIAN ANTI-CURANG -->
+  <div id="examRoomView" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col exam-protected">
+    <div class="bg-slate-800 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center overflow-hidden shrink-0">
+          <img id="examSchoolLogo" src="" alt="Logo" class="hidden w-full h-full object-contain bg-white p-0.5" />
+          <span id="examSchoolFallback" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        </div>
+        <div class="min-w-0">
+          <div id="activeExamTitle" class="text-xs sm:text-sm font-bold truncate">Ujian Berlangsung</div>
+          <div id="activeStudentInfo" class="text-[11px] text-slate-300 truncate">-</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="examTimerBadge" class="hidden text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-600 text-white">⏱️ 00:00</span>
+        <span id="violationBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-200">Pelanggaran: 0</span>
+        <button onclick="openExitModal()" class="bg-rose-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Keluar</button>
+      </div>
+    </div>
+    <div id="examFrameContainer" class="relative flex-1 bg-white w-full overflow-hidden">
+      <iframe id="examFrame" src="about:blank" class="w-full h-full border-0" allow="fullscreen"></iframe>
+    </div>
+  </div>
+
+  <!-- OVERLAY TERKUNCI -->
+  <div id="lockOverlay" class="hidden fixed inset-0 z-50 bg-rose-950/95 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center space-y-4 lock-pulse">
+      <div id="lockIcon" class="w-16 h-16 mx-auto rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-3xl">🔒</div>
+      <h2 id="lockTitle" class="text-xl font-extrabold text-rose-600">UJIAN TERKUNCI!</h2>
+      <p id="lockReasonText" class="text-sm text-slate-600">Anda terdeteksi keluar dari layar ujian.</p>
+      <div class="bg-slate-100 rounded-xl p-3 text-xs text-slate-700">Total Pelanggaran: <b id="lockViolationCount" class="text-rose-600 text-sm">1</b></div>
+      <div class="space-y-2 text-left">
+        <label id="lockPinLabel" class="block text-xs font-semibold text-slate-700">Minta Pengawas memasukkan PIN Buka Kunci:</label>
+        <input id="unlockPinInput" type="password" inputmode="numeric" placeholder="PIN Pengawas" class="w-full px-3.5 py-2.5 rounded-xl border text-center font-bold" />
+        <button id="btnLocalUnlock" onclick="attemptLocalUnlock()" class="w-full bg-rose-600 text-white font-bold py-3 rounded-xl">🔓 Buka Kunci Ujian</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY WAKTU HABIS -->
+  <div id="timeUpOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/95 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-3xl">⏰</div>
+      <h2 class="text-xl font-extrabold text-slate-900">Waktu Ujian Habis!</h2>
+      <p class="text-sm text-slate-600">Durasi pengerjaan ujian telah berakhir.</p>
+      <button onclick="finishFromTimeUp()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl">Lihat Bukti Selesai</button>
+    </div>
+  </div>
+
+  <!-- MODAL KELUAR -->
+  <div id="exitModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4">
+      <h3 class="text-lg font-bold text-slate-900">Konfirmasi Keluar Ujian</h3>
+      <p class="text-xs text-slate-600">Pastikan Anda sudah menekan <b>Kirim (Submit)</b> di Google Form. Masukkan <b>PIN Keluar</b>:</p>
+      <input id="exitPinInput" type="password" inputmode="numeric" placeholder="PIN Keluar" class="w-full px-3.5 py-2.5 rounded-xl border text-center font-bold" />
+      <div class="flex gap-2">
+        <button onclick="closeExitModal()" class="flex-1 py-2.5 rounded-xl border text-sm font-semibold">Batal</button>
+        <button onclick="confirmExitExam()" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-sm font-semibold text-white">Keluar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HALAMAN SELESAI -->
+  <div id="finishedView" class="hidden min-h-screen flex items-center justify-center p-4 bg-emerald-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center space-y-4 border border-emerald-200">
+      <div class="flex items-center justify-center gap-2">
+        <img id="finSchoolLogo" src="" alt="Logo" class="hidden w-8 h-8 object-contain rounded" />
+        <span id="finSchoolName" class="text-xs font-bold uppercase text-slate-500">Sekolah</span>
+      </div>
+      <div id="finBadgeIcon" class="w-16 h-16 mx-auto rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-3xl">✅</div>
+      <h2 id="finStatusTitle" class="text-2xl font-bold text-slate-900">Ujian Selesai</h2>
+      <div class="bg-slate-50 rounded-xl p-4 text-left text-sm space-y-1.5 border">
+        <div><span class="text-slate-500">Nama:</span> <b id="finName">-</b></div>
+        <div><span class="text-slate-500">Kelas:</span> <b id="finClass">-</b></div>
+        <div><span class="text-slate-500">Ujian:</span> <b id="finExam">-</b></div>
+        <div><span class="text-slate-500">Status:</span> <b id="finEndStatus">Selesai</b></div>
+        <div><span class="text-slate-500">Pelanggaran:</span> <b id="finViolations">0</b></div>
+        <div><span class="text-slate-500">Waktu:</span> <b id="finTime">-</b></div>
+      </div>
+      <button onclick="backToHome()" class="w-full bg-indigo-600 text-white font-semibold py-3 rounded-xl">Kembali ke Awal</button>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN & PANEL -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4">
+      <h3 class="text-lg font-bold text-slate-900">Login Admin / Guru</h3>
+      <p class="text-xs text-slate-500">Password bawaan: <b>admin123</b></p>
+      <input id="adminLoginPass" type="password" placeholder="Password Admin" class="w-full px-3.5 py-2.5 rounded-xl border text-sm" />
+      <div class="flex gap-2">
+        <button onclick="closeAdminModal()" class="flex-1 py-2.5 rounded-xl border text-sm font-semibold">Batal</button>
+        <button onclick="verifyAdminLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="adminDashboardView" class="hidden min-h-screen bg-slate-100 flex flex-col">
+    <header class="bg-slate-900 text-white px-4 py-3 sticky top-0 z-20">
+      <div class="max-w-3xl mx-auto flex items-center justify-between">
+        <div>
+          <h1 class="font-bold text-sm sm:text-base">👨‍🏫 Panel Guru & Ketua Panitia</h1>
+          <p class="text-xs text-slate-400">Buat QR Code, Link Ujian, Timer & PIN</p>
+        </div>
+        <button onclick="showStudentHome()" class="text-xs bg-rose-600 px-3 py-2 rounded-lg font-semibold">Tutup Admin</button>
+      </div>
+    </header>
+
+    <main class="max-w-3xl w-full mx-auto px-4 py-6 space-y-6">
+      <div class="bg-white p-5 rounded-2xl border space-y-4">
+        <h2 class="font-bold text-slate-900">1. Pengaturan Ujian & Sekolah</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah *</label>
+            <input id="admSchoolName" type="text" placeholder="Contoh: SMA Negeri 1 Nusantara" class="w-full px-3 py-2 rounded-xl border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Link Logo Sekolah (Opsional)</label>
+            <input id="admSchoolLogo" type="url" placeholder="https://.../logo.png" class="w-full px-3 py-2 rounded-xl border text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Judul Ujian *</label>
+          <input id="admExamTitle" type="text" placeholder="Contoh: PAS Matematika Kelas X" class="w-full px-3 py-2 rounded-xl border text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Link Google Form *</label>
+          <input id="admExamUrl" type="url" placeholder="https://docs.google.com/forms/d/e/.../viewform" class="w-full px-3 py-2 rounded-xl border text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Durasi (Menit)</label>
+            <input id="admDuration" type="number" min="0" value="60" class="w-full px-3 py-2 rounded-xl border text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Maks. Curang</label>
+            <input id="admMaxViol" type="number" min="0" value="3" class="w-full px-3 py-2 rounded-xl border text-sm font-semibold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Pengawas</label>
+            <input id="admPin" type="text" inputmode="numeric" value="123456" class="w-full px-3 py-2 rounded-xl border text-sm font-bold" />
+          </div>
+        </div>
+        <button onclick="generateExamQrAndLink()" class="w-full bg-indigo-600 text-white font-bold py-3 rounded-xl text-sm">
+          📱 Buat QR Code & Link Ujian
+        </button>
+      </div>
+
+      <div id="admOutputBox" class="hidden bg-white p-5 rounded-2xl border border-indigo-200 space-y-4 text-center">
+        <div id="qrOutSchool" class="text-xs font-bold uppercase text-slate-500">-</div>
+        <h3 id="qrOutTitle" class="text-lg font-bold text-slate-900">-</h3>
+        <div id="qrCodeRender" class="flex justify-center p-3 bg-white border rounded-xl w-fit mx-auto"></div>
+        <div class="text-left space-y-1">
+          <label class="block text-xs font-semibold text-slate-600">Link Ujian Khusus:</label>
+          <div class="flex gap-2">
+            <input id="generatedExamLink" type="text" readonly class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border text-xs" />
+            <button onclick="copyGeneratedLink()" class="bg-slate-800 text-white text-xs font-semibold px-3 py-2 rounded-xl">Salin</button>
+          </div>
+        </div>
+        <button onclick="downloadQrPng()" class="w-full bg-emerald-600 text-white font-semibold py-2.5 rounded-xl text-sm">
+          ⬇️ Download Gambar QR Code (PNG)
+        </button>
+      </div>
+
+      <div class="bg-white p-5 rounded-2xl border space-y-3">
+        <h2 class="font-bold text-slate-900 text-sm">2. Ganti Password Admin</h2>
+        <div class="flex gap-2">
+          <input id="newAdminPassInput" type="password" placeholder="Password admin baru" class="flex-1 px-3 py-2 rounded-xl border text-sm" />
+          <button onclick="changeAdminPassword()" class="bg-slate-800 text-white text-xs font-semibold px-4 py-2 rounded-xl">Simpan</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let html5QrCode = null, preloadedConfig = null, currentExam = null;
+    let isExamRunning = false, isExamLocked = false, isDisqualified = false;
+    let violationCount = 0, fullscreenEntered = false, lastViolationTs = 0;
+    let examTimerInterval = null, examEndTimeMs = 0;
+
+    function encodePayload(obj) {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    function decodePayload(str) {
+      let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+      while (b64.length % 4) b64 += "=";
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+
+    function applyBranding(schoolName, schoolLogo) {
+      const name = schoolName || localStorage.getItem("eg_school_name") || "Portal Ujian Sekolah";
+      const logo = schoolLogo !== undefined ? schoolLogo : (localStorage.getItem("eg_school_logo") || "");
+      document.title = `${name} - Ujian Anti Curang`;
+      document.getElementById("navSchoolName").textContent = name;
+      document.getElementById("finSchoolName").textContent = name;
+      [["navSchoolLogo","navSchoolFallback"],["examSchoolLogo","examSchoolFallback"],["finSchoolLogo",null]].forEach(([imgId, fbId]) => {
+        const img = document.getElementById(imgId), fb = fbId ? document.getElementById(fbId) : null;
+        if (logo) { img.src = logo; img.classList.remove("hidden"); if (fb) fb.classList.add("hidden"); }
+        else { img.src = ""; img.classList.add("hidden"); if (fb) fb.classList.remove("hidden"); }
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("studentNameInput").value = localStorage.getItem("eg_name") || "";
+      document.getElementById("studentClassInput").value = localStorage.getItem("eg_class") || "";
+      applyBranding();
+      const encoded = new URLSearchParams(window.location.search).get("exam");
+      if (encoded) {
+        try {
+          const cfg = decodePayload(encoded);
+          preloadedConfig = {
+            schoolName: cfg.s || "Portal Ujian Sekolah", schoolLogo: cfg.l || "",
+            title: cfg.t || "Ujian Sekolah", url: cfg.u,
+            durationMinutes: Number(cfg.d || 0), maxViolations: Number(cfg.m ?? 3), pin: cfg.p || "123456"
+          };
+          applyBranding(preloadedConfig.schoolName, preloadedConfig.schoolLogo);
+          document.getElementById("preloadedBanner").classList.remove("hidden");
+          document.getElementById("preloadedTitle").textContent = `✅ Ujian Siap: ${preloadedConfig.title}`;
+          document.getElementById("preloadedMeta").textContent = `Sekolah: ${preloadedConfig.schoolName} • Durasi: ${preloadedConfig.durationMinutes > 0 ? preloadedConfig.durationMinutes + " menit" : "Tanpa batas"}`;
+          document.getElementById("btnStartPreloaded").classList.remove("hidden");
+        } catch {}
+      }
+    });
+
+    function hideAllViews() {
+      ["studentHomeView","examRoomView","finishedView","adminDashboardView"].forEach(id => document.getElementById(id).classList.add("hidden"));
+    }
+    window.showStudentHome = () => { stopQrScanner(); hideAllViews(); document.getElementById("studentHomeView").classList.remove("hidden"); };
+    window.switchEntryTab = (tab) => {
+      const s = tab === "scan";
+      if (!s) stopQrScanner();
+      document.getElementById("tabBtnScan").className = s ? "py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm" : "py-2.5 text-sm font-semibold rounded-lg text-slate-600";
+      document.getElementById("tabBtnLink").className = !s ? "py-2.5 text-sm font-semibold rounded-lg bg-white text-indigo-600 shadow-sm" : "py-2.5 text-sm font-semibold rounded-lg text-slate-600";
+      document.getElementById("panelScan").classList.toggle("hidden", !s);
+      document.getElementById("panelLink").classList.toggle("hidden", s);
+    };
+
+    function validateStudentIdentity() {
+      const name = document.getElementById("studentNameInput").value.trim();
+      const kelas = document.getElementById("studentClassInput").value.trim();
+      if (!name || !kelas) { alert("Isi Nama Lengkap dan Kelas terlebih dahulu!"); return null; }
+      localStorage.setItem("eg_name", name);
+      localStorage.setItem("eg_class", kelas);
+      return { name, kelas };
+    }
+    window.startPreloadedExam = () => { const id = validateStudentIdentity(); if (id && preloadedConfig) startExamSession(id, preloadedConfig); };
+
+    window.startQrScanner = async () => {
+      if (!validateStudentIdentity()) return;
+      document.getElementById("qrReaderWrapper").classList.remove("hidden");
+      document.getElementById("btnStartScan").classList.add("hidden");
+      document.getElementById("btnStopScan").classList.remove("hidden");
+      try {
+        html5QrCode = new Html5Qrcode("qr-reader");
+        await html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 220, height: 220 } }, async (txt) => {
+          await stopQrScanner();
+          processExamInput(txt);
+        }, () => {});
+      } catch (err) { alert("Kamera gagal dibuka: " + err); stopQrScanner(); }
+    };
+    window.stopQrScanner = async () => {
+      if (html5QrCode) {
+        try { if (html5QrCode.isScanning) await html5QrCode.stop(); html5QrCode.clear(); } catch {}
+        html5QrCode = null;
+      }
+      document.getElementById("qrReaderWrapper").classList.add("hidden");
+      document.getElementById("btnStartScan").classList.remove("hidden");
+      document.getElementById("btnStopScan").classList.add("hidden");
+    };
+
+    window.handleManualLink = () => {
+      const val = document.getElementById("examLinkInput").value.trim();
+      if (!val) return alert("Tempel link ujian terlebih dahulu!");
+      processExamInput(val);
+    };
+
+    function processExamInput(rawInput) {
+      const identity = validateStudentIdentity();
+      if (!identity) return;
+      let cfg = null;
+      try {
+        const enc = new URL(rawInput.trim()).searchParams.get("exam");
+        if (enc) {
+          const d = decodePayload(enc);
+          cfg = { schoolName: d.s || "Portal Ujian Sekolah", schoolLogo: d.l || "", title: d.t || "Ujian Sekolah", url: d.u, durationMinutes: Number(d.d || 0), maxViolations: Number(d.m ?? 3), pin: d.p || "123456" };
+        }
+      } catch {}
+      if (!cfg) {
+        if (!rawInput.startsWith("http")) return alert("Format QR atau Link tidak valid.");
+        cfg = { schoolName: localStorage.getItem("eg_school_name") || "Portal Ujian Sekolah", schoolLogo: localStorage.getItem("eg_school_logo") || "", title: "Ujian Google Form", url: rawInput.trim(), durationMinutes: 0, maxViolations: 3, pin: "123456" };
+      }
+      startExamSession(identity, cfg);
+    }
+
+    function normalizeGoogleFormUrl(rawUrl) {
+      try {
+        const u = new URL(rawUrl);
+        if (u.hostname.includes("docs.google.com") && u.pathname.includes("/forms")) {
+          if (!u.searchParams.has("embedded")) u.searchParams.set("embedded", "true");
+          return u.toString();
+        }
+        return rawUrl;
+      } catch { return rawUrl; }
+    }
+
+    async function startExamSession(identity, cfg) {
+      currentExam = cfg; violationCount = 0; isExamLocked = false; isDisqualified = false; isExamRunning = true; fullscreenEntered = false;
+      applyBranding(cfg.schoolName, cfg.schoolLogo);
+      hideAllViews();
+      document.getElementById("examRoomView").classList.remove("hidden");
+      document.getElementById("examFrameContainer").classList.remove("invisible");
+      document.getElementById("activeExamTitle").textContent = cfg.title;
+      document.getElementById("activeStudentInfo").textContent = `${identity.name} • ${identity.kelas}`;
+      updateViolationBadge();
+      document.getElementById("examFrame").src = normalizeGoogleFormUrl(cfg.url);
+      startExamCountdown(cfg.durationMinutes);
+      try {
+        const el = document.documentElement;
+        if (el.requestFullscreen) { await el.requestFullscreen(); fullscreenEntered = true; }
+        else if (el.webkitRequestFullscreen) { await el.webkitRequestFullscreen(); fullscreenEntered = true; }
+      } catch {}
+      attachAntiCheat();
+    }
+
+    function updateViolationBadge() {
+      const maxV = Number(currentExam?.maxViolations || 0);
+      const b = document.getElementById("violationBadge");
+      b.textContent = maxV > 0 ? `Pelanggaran: ${violationCount}/${maxV}` : `Pelanggaran: ${violationCount}`;
+      b.className = violationCount > 0 ? "text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white" : "text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-700 text-slate-200";
+    }
+
+    function startExamCountdown(minutes) {
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      const badge = document.getElementById("examTimerBadge");
+      if (!minutes || minutes <= 0) { badge.classList.add("hidden"); return; }
+      badge.classList.remove("hidden");
+      examEndTimeMs = Date.now() + minutes * 60 * 1000;
+      const tick = () => {
+        if (!isExamRunning) return;
+        const sec = Math.max(0, Math.floor((examEndTimeMs - Date.now()) / 1000));
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        const pad = n => String(n).padStart(2, "0");
+        badge.textContent = `⏱️ ${h > 0 ? pad(h) + ":" : ""}${pad(m)}:${pad(s)}`;
+        if (sec <= 60) badge.className = "text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-rose-600 text-white animate-pulse";
+        else if (sec <= 300) badge.className = "text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500 text-slate-900";
+        else badge.className = "text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-indigo-600 text-white";
+        if (sec <= 0) { clearInterval(examTimerInterval); handleTimeUp(); }
+      };
+      tick();
+      examTimerInterval = setInterval(tick, 1000);
+    }
+
+    function handleTimeUp() {
+      isExamRunning = false; detachAntiCheat();
+      document.getElementById("examFrameContainer").classList.add("invisible");
+      document.getElementById("lockOverlay").classList.add("hidden");
+      document.getElementById("exitModal").classList.add("hidden");
+      document.getElementById("timeUpOverlay").classList.remove("hidden");
+      playBeep();
+    }
+    window.finishFromTimeUp = () => { document.getElementById("timeUpOverlay").classList.add("hidden"); finishExam("Waktu Ujian Habis"); };
+
+    function onVisChange() { if (isExamRunning && !isExamLocked && !isDisqualified && document.hidden) triggerViolation("Pindah tab atau buka aplikasi lain."); }
+    function onWinBlur() {
+      if (!isExamRunning || isExamLocked || isDisqualified) return;
+      setTimeout(() => {
+        if (!isExamRunning || isExamLocked || isDisqualified) return;
+        if (document.activeElement === document.getElementById("examFrame")) return;
+        if (document.hidden) triggerViolation("Keluar dari jendela ujian.");
+      }, 180);
+    }
+    function onFsChange() {
+      if (isExamRunning && !isExamLocked && !isDisqualified && fullscreenEntered && !document.fullscreenElement && !document.webkitFullscreenElement)
+        triggerViolation("Keluar dari layar penuh.");
+    }
+    function onCtxMenu(e) { if (isExamRunning) e.preventDefault(); }
+    function onKeyDown(e) {
+      if (!isExamRunning) return;
+      if (e.key === "F12" || e.key === "PrintScreen" || ((e.ctrlKey || e.metaKey) && ["c","v","x","u","s","p"].includes(e.key.toLowerCase()))) e.preventDefault();
+    }
+    function attachAntiCheat() {
+      document.addEventListener("visibilitychange", onVisChange);
+      window.addEventListener("blur", onWinBlur);
+      document.addEventListener("fullscreenchange", onFsChange);
+      document.addEventListener("webkitfullscreenchange", onFsChange);
+      document.addEventListener("contextmenu", onCtxMenu);
+      document.addEventListener("keydown", onKeyDown);
+    }
+    function detachAntiCheat() {
+      document.removeEventListener("visibilitychange", onVisChange);
+      window.removeEventListener("blur", onWinBlur);
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+      document.removeEventListener("contextmenu", onCtxMenu);
+      document.removeEventListener("keydown", onKeyDown);
+    }
+
+    function triggerViolation(reason) {
+      const now = Date.now();
+      if (now - lastViolationTs < 1200) return;
+      lastViolationTs = now;
+      violationCount += 1;
+      updateViolationBadge();
+      const maxV = Number(currentExam?.maxViolations || 0), reachedMax = maxV > 0 && violationCount >= maxV;
+      isExamLocked = true; isDisqualified = reachedMax;
+      document.getElementById("examFrameContainer").classList.add("invisible");
+      document.getElementById("lockViolationCount").textContent = maxV > 0 ? `${violationCount} / ${maxV}` : violationCount;
+      document.getElementById("unlockPinInput").value = "";
+      if (reachedMax) {
+        document.getElementById("lockIcon").textContent = "⛔";
+        document.getElementById("lockTitle").textContent = "BATAS PELANGGARAN TERCAPAI!";
+        document.getElementById("lockReasonText").textContent = `Ujian DIHENTIKAN otomatis (${violationCount}/${maxV}). Alasan: ${reason}`;
+        document.getElementById("lockPinLabel").textContent = "Minta Pengawas memasukkan PIN untuk menutup layar:";
+        document.getElementById("btnLocalUnlock").textContent = "🔒 Tutup Ujian (Verifikasi Pengawas)";
+      } else {
+        document.getElementById("lockIcon").textContent = "🔒";
+        document.getElementById("lockTitle").textContent = "UJIAN TERKUNCI!";
+        document.getElementById("lockReasonText").textContent = `Alasan: ${reason}`;
+        document.getElementById("lockPinLabel").textContent = "Minta Pengawas memasukkan PIN Buka Kunci:";
+        document.getElementById("btnLocalUnlock").textContent = "🔓 Buka Kunci Ujian";
+      }
+      document.getElementById("lockOverlay").classList.remove("hidden");
+      playBeep();
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = 880; g.gain.value = 0.15;
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(); setTimeout(() => { osc.stop(); ctx.close(); }, 350);
+      } catch {}
+    }
+
+    window.attemptLocalUnlock = async () => {
+      if (document.getElementById("unlockPinInput").value.trim() !== (currentExam?.pin || "123456")) return alert("PIN Pengawas salah!");
+      if (isDisqualified) { finishExam("Dihentikan (Batas Maksimal Pelanggaran)"); return; }
+      isExamLocked = false;
+      document.getElementById("lockOverlay").classList.add("hidden");
+      document.getElementById("examFrameContainer").classList.remove("invisible");
+      try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) { await document.documentElement.requestFullscreen(); fullscreenEntered = true; } } catch {}
+    };
+
+    window.openExitModal = () => { document.getElementById("exitPinInput").value = ""; document.getElementById("exitModal").classList.remove("hidden"); };
+    window.closeExitModal = () => document.getElementById("exitModal").classList.add("hidden");
+    window.confirmExitExam = () => {
+      if (document.getElementById("exitPinInput").value.trim() !== (currentExam?.pin || "123456")) return alert("PIN Keluar salah!");
+      closeExitModal(); finishExam("Selesai Normal");
+    };
+
+    function finishExam(statusLabel) {
+      isExamRunning = false; isExamLocked = false; isDisqualified = false;
+      if (examTimerInterval) clearInterval(examTimerInterval);
+      detachAntiCheat();
+      document.getElementById("lockOverlay").classList.add("hidden");
+      document.getElementById("timeUpOverlay").classList.add("hidden");
+      document.getElementById("examFrame").src = "about:blank";
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      const isStopped = statusLabel.includes("Pelanggaran");
+      document.getElementById("finBadgeIcon").textContent = isStopped ? "⛔" : "✅";
+      document.getElementById("finStatusTitle").textContent = isStopped ? "Ujian Dihentikan" : "Ujian Selesai";
+      document.getElementById("finName").textContent = localStorage.getItem("eg_name") || "-";
+      document.getElementById("finClass").textContent = localStorage.getItem("eg_class") || "-";
+      document.getElementById("finExam").textContent = currentExam?.title || "-";
+      document.getElementById("finEndStatus").textContent = statusLabel;
+      document.getElementById("finViolations").textContent = violationCount;
+      document.getElementById("finTime").textContent = new Date().toLocaleString("id-ID");
+      hideAllViews();
+      document.getElementById("finishedView").classList.remove("hidden");
+    }
+    window.backToHome = () => showStudentHome();
+
+    window.openAdminModal = () => { document.getElementById("adminLoginPass").value = ""; document.getElementById("adminLoginModal").classList.remove("hidden"); };
+    window.closeAdminModal = () => document.getElementById("adminLoginModal").classList.add("hidden");
+    window.verifyAdminLogin = () => {
+      if (document.getElementById("adminLoginPass").value !== (localStorage.getItem("eg_admin_pass") || "admin123")) return alert("Password Admin salah!");
+      closeAdminModal(); stopQrScanner(); hideAllViews();
+      document.getElementById("admSchoolName").value = localStorage.getItem("eg_school_name") || "";
+      document.getElementById("admSchoolLogo").value = localStorage.getItem("eg_school_logo") || "";
+      document.getElementById("adminDashboardView").classList.remove("hidden");
+    };
+
+    window.generateExamQrAndLink = () => {
+      const schoolName = document.getElementById("admSchoolName").value.trim() || "Portal Ujian Sekolah";
+      const schoolLogo = document.getElementById("admSchoolLogo").value.trim();
+      const title = document.getElementById("admExamTitle").value.trim();
+      const url = document.getElementById("admExamUrl").value.trim();
+      const dur = Math.max(0, parseInt(document.getElementById("admDuration").value || "0", 10));
+      const maxV = Math.max(0, parseInt(document.getElementById("admMaxViol").value || "0", 10));
+      const pin = document.getElementById("admPin").value.trim() || "123456";
+      if (!title || !url) return alert("Judul Ujian dan Link Google Form wajib diisi!");
+      localStorage.setItem("eg_school_name", schoolName); localStorage.setItem("eg_school_logo", schoolLogo);
+      applyBranding(schoolName, schoolLogo);
+      const payload = { s: schoolName, t: title, u: url, d: dur, m: maxV, p: pin };
+      if (schoolLogo && schoolLogo.length < 250) payload.l = schoolLogo;
+      const finalLink = `${window.location.origin}${window.location.pathname}?exam=${encodePayload(payload)}`;
+      document.getElementById("generatedExamLink").value = finalLink;
+      document.getElementById("qrOutSchool").textContent = schoolName;
+      document.getElementById("qrOutTitle").textContent = title;
+      const qrBox = document.getElementById("qrCodeRender"); qrBox.innerHTML = "";
+      new QRCode(qrBox, { text: finalLink, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.L });
+      document.getElementById("admOutputBox").classList.remove("hidden");
+    };
+    window.copyGeneratedLink = () => { const i = document.getElementById("generatedExamLink"); i.select(); navigator.clipboard?.writeText(i.value); alert("Link disalin!"); };
+    window.downloadQrPng = () => {
+      const box = document.getElementById("qrCodeRender");
+      const url = box.querySelector("canvas")?.toDataURL("image/png") || box.querySelector("img")?.src;
+      if (!url) return;
+      const a = document.createElement("a"); a.href = url; a.download = "QR-Ujian.png"; a.click();
+    };
+    window.changeAdminPassword = () => {
+      const p = document.getElementById("newAdminPassInput").value.trim();
+      if (p.length < 4) return alert("Minimal 4 karakter.");
+      localStorage.setItem("eg_admin_pass", p); document.getElementById("newAdminPassInput").value = ""; alert("Password disimpan!");
+    };
+  </script>
+</body>
+  </html>
