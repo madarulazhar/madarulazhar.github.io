@@ -22,9 +22,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen font-sans">
 
-  <!-- =========================================================
-       VIEW 1: HALAMAN UTAMA SISWA
-       ========================================================= -->
+  <!-- HALAMAN UTAMA SISWA -->
   <div id="studentHomeView" class="min-h-screen flex flex-col">
     <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
       <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
@@ -183,9 +181,7 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       VIEW 2: LAYAR UJIAN ANTI-CURANG
-       ========================================================= -->
+  <!-- LAYAR UJIAN ANTI-CURANG -->
   <div id="examRoomView" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col exam-protected">
     <div class="bg-slate-800 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 shrink-0">
       <div class="flex items-center gap-2 min-w-0">
@@ -283,7 +279,7 @@
     </div>
   </div>
 
-  <!-- VIEW 3: HALAMAN SELESAI -->
+  <!-- HALAMAN SELESAI -->
   <div id="finishedView" class="hidden min-h-screen flex items-center justify-center p-4 bg-emerald-50">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center space-y-4 border border-emerald-200">
       <div class="flex items-center justify-center gap-2">
@@ -305,9 +301,7 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       VIEW 4: LOGIN & DASHBOARD ADMIN (FIREBASE REALTIME)
-       ========================================================= -->
+  <!-- LOGIN & DASHBOARD ADMIN -->
   <div id="adminLoginView" class="hidden min-h-screen flex items-center justify-center p-4 bg-slate-100">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-sm border space-y-5">
       <div class="flex items-center justify-between">
@@ -564,9 +558,7 @@
     </div>
   </div>
 
-  <!-- =========================================================
-       JAVASCRIPT LOGIC + FIREBASE
-       ========================================================= -->
+  <!-- JAVASCRIPT LOGIC + FIREBASE -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
@@ -606,7 +598,6 @@
       });
     }
 
-    // Device Lock Helpers
     function getDeviceLock(examId) {
       try { const r = localStorage.getItem("eg_lock_" + examId); return r ? JSON.parse(r) : null; } catch { return null; }
     }
@@ -617,7 +608,6 @@
       try { localStorage.removeItem("eg_lock_" + examId); } catch {}
     }
 
-    // Startup
     window.addEventListener("DOMContentLoaded", async () => {
       document.getElementById("studentNameInput").value = localStorage.getItem("eg_name") || "";
       document.getElementById("studentClassInput").value = localStorage.getItem("eg_class") || "";
@@ -768,12 +758,10 @@
       }
     }
 
-    // 1. CEK KUNCI PERANGKAT -> 2. CEK JADWAL -> 3. CEK PIN MASUK
     async function beginEntryFlow(identity, examData) {
       pendingEntry = { identity, cfg: examData };
       const devLock = getDeviceLock(examData.id);
       if (devLock) {
-        // Cek apakah Admin sudah membuka kunci dari jarak jauh via Dashboard
         if (devLock.sessionId) {
           try {
             const sSnap = await getDoc(doc(db, "sessions", devLock.sessionId));
@@ -1169,7 +1157,6 @@
       finishExamCleanup("Dihentikan & Dikunci (Batas Maksimal Pelanggaran)");
     };
 
-    // KELUAR (PIN 2 KELUAR & PIN 3 KUNCI PAKSA)
     window.openExitModal = () => {
       document.getElementById("exitPinInput").value = "";
       document.getElementById("exitOpLockPinInput").value = "";
@@ -1223,7 +1210,6 @@
     }
     window.backToHome = () => showStudentHome();
 
-    // ADMIN AUTH & DASHBOARD
     window.openAdminSection = () => {
       stopQrScanner(); hideAllViews();
       if (auth.currentUser) { document.getElementById("adminDashboardView").classList.remove("hidden"); initAdminListeners(); }
@@ -1274,7 +1260,6 @@
       });
     }
 
-    // Sekolah Settings
     window.handleLogoUpload = (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -1324,7 +1309,6 @@
       await setDoc(doc(db, "settings", "global"), { allowDirectLink: c }, { merge: true });
     };
 
-    // Kelola Ujian & QR Pendek
     window.createExam = async () => {
       const title = document.getElementById("newExamTitle").value.trim();
       const code = document.getElementById("newExamCode").value.trim().toUpperCase().replace(/\s+/g, "");
@@ -1416,7 +1400,6 @@
       const a = document.createElement("a"); a.href = url; a.download = `${currentQrTitle}.png`; a.click();
     };
 
-    // Monitoring Live
     function populateExamFilter() {
       const sel = document.getElementById("monitorExamFilter"), prev = sel.value;
       sel.innerHTML = `<option value="ALL">Semua Ujian</option>` +
@@ -1492,4 +1475,4 @@
     function escapeAttr(s) { return String(s ?? "").replace(/'/g, "\\'"); }
   </script>
 </body>
-              </html>
+      </html>
